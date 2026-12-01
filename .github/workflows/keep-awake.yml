@@ -1,0 +1,39 @@
+name: Manter a API acordada
+
+# A instância gratuita do Render hiberna depois de 15 minutos sem tráfego, e o despertar leva de
+# 2 a 4 minutos. Um pedido a cada 10 minutos a mantém acordada 24 h (decisão 35).
+#
+# Por que 10 e não 14 minutos: o GitHub atrasa os agendamentos em horário de pico, às vezes em
+# vários minutos, e com 14 um atraso pequeno já passaria dos 15. As horas gastas no Render são as
+# mesmas (o que conta é o tempo acordado, não o número de pedidos).
+#
+# O pedido vai pelo Worker do front, e não direto ao Render, porque é o caminho do usuário: se a
+# Cloudflare do Render ligar o desafio anti-bot, o Worker dispara o Deploy Hook sozinho.
+# Tem de ser `/api/*`: só esse caminho executa o Worker; `/` sai da camada de arquivos estáticos e
+# nunca chega à API. `/api/health` não consulta o banco, então não gasta compute do Neon.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+# Não lê nem escreve nada no repositório.
+permissions: {}
+
+# Se um pedido ainda espera o despertar, o próximo agendamento não empilha outro.
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Pedir /api/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Pedir /api/health
+        run: |
+          curl --fail --silent --show-error \
+            --max-time 300 --retry 2 --retry-delay 10 --retry-all-errors \
+            --output /dev/null --write-out 'HTTP %{http_code} em %{time_total}s\n' \
+            https://life-and-money.akira-tochiro23.workers.dev/api/health

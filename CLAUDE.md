@@ -235,7 +235,7 @@ Conferidos em 23/10/2026 (Render, Neon) e 29/10/2026 (Workers), ver [docs/deploy
 reconfira antes de depender deles.
 
 - **Render:** 750 h de instância/mês; hiberna após 15 min sem tráfego (primeira requisição leva
-  ~1 min). O Postgres gratuito do Render expira em 30 dias, por isso o banco fica no Neon.
+  ~1 min). O `keep-awake.yml` a mantém acordada (decisão 35): 744 h num mês de 31 dias. O Postgres gratuito do Render expira em 30 dias, por isso o banco fica no Neon.
 - **Neon:** plano gratuito permanente, 1 GB por projeto, 100 CU-hours de compute por projeto.
 - **Brevo** (e-mail, conferido em 30/10/2026): 300 e-mails/dia, sem limite mensal; envia sem
   domínio próprio, trocando o remetente. O Render gratuito bloqueia SMTP, então o envio é pela API
