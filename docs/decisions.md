@@ -988,28 +988,3 @@ portfolio.
 
 **Consequences.** Only account holders can write, which keeps bots out, and the address stays private. The
 cost is a Brevo email per message and a deploy variable that must be set before the API starts.
-
-## 35. Keep the API awake with a scheduled ping through the Worker
-
-**Context.** The free Render instance sleeps after 15 minutes without traffic, and waking it takes 2 to 4
-minutes. The deploy guide had chosen to warn about the delay instead of preventing it. The owner now wants
-the app to answer at once at any hour.
-
-**Decision.**
-- **A GitHub Actions workflow (`keep-awake.yml`) requests `/api/health` every 10 minutes**, 24 hours a day.
-  GitHub Actions is free with no minute limit for public repositories.
-- **Every 10 minutes, not 30 or 14.** A 30-minute ping wakes the instance but lets it sleep for about 11
-  minutes each cycle. GitHub can delay scheduled runs by several minutes at busy times, so 14 would not
-  leave enough margin. The request count does not matter to Render: it bills the time the instance is
-  awake, which is the whole month either way.
-- **Through the Worker, at `/api/health`.** `/` is served from the static-asset layer without running the
-  Worker, so it never reaches Render. Going through the Worker follows the user's path, so if Render's
-  anti-bot challenge comes on, the Worker's Deploy Hook clears it.
-- **`/api/health` does not query the database**, so the ping does not use Neon compute, and Neon can still
-  scale to zero.
-
-**Consequences.** The app no longer has a cold start in normal use. The cost is the Render hour quota: an
-instance awake the whole time uses 744 of 750 hours in a 31-day month, so any other free service on the
-same account would run out of hours. GitHub disables scheduled workflows in public repositories after 60
-days without activity, so a long pause in commits brings the cold start back until the workflow is turned on
-again.

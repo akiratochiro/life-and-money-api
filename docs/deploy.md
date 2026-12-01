@@ -39,11 +39,7 @@ Duas saídas, nenhuma gratuita de graça:
   mais cheio pode suspender o serviço antes do fim. O compute do Neon também é contado
   (100 CU-hours por projeto), então o ping gasta os dois.
 
-A escolha inicial foi a primeira: avisar. Em 01/12/2026 ela virou a segunda (decisão 35): o
-workflow [`keep-awake.yml`](../.github/workflows/keep-awake.yml) pede `/api/health` pelo Worker a
-cada 10 minutos. Os riscos ficam aceitos: num mês de 31 dias sobram só 6 horas da cota, e
-`/api/health` não consulta o banco, então o Neon continua hibernando sozinho. Para voltar a só
-avisar, desative o workflow em **Actions → Manter a API acordada → Disable workflow**.
+A escolha aqui foi a primeira: avisar.
 
 ### O detalhe que decide a origem
 
@@ -265,7 +261,7 @@ passar, o front.
 | A API não sobe, com erro sobre `app.email` | Faltou `BREVO_API_KEY` ou `EMAIL_FROM` no Render |
 | O e-mail não chega e o Brevo mandou um alerta de IP novo | A faixa de saída do Render mudou ou não foi autorizada: confira a aba **Outbound** do serviço no Render e atualize **Authorized IPs** no Brevo (passo 2.1). O pedido bloqueado se perde; peça o link de novo |
 | O e-mail de redefinição não chega | Confira o spam. Depois, o log da API (falha no envio aparece como erro com o id do usuário) e o painel do Brevo (cota diária e remetente confirmado) |
-| A primeira requisição demora de 2 a 4 minutos | Instância gratuita hibernando. Com o `keep-awake.yml` ligado não deveria acontecer: confira em **Actions** se ele está rodando (o GitHub desliga agendamentos de repositório público depois de 60 dias sem atividade) e se a cota de horas do mês acabou |
+| A primeira requisição demora de 2 a 4 minutos | Instância gratuita hibernando. É o comportamento esperado |
 | O app fica preso em "Acordando o servidor…" e `curl -i https://life-and-money-api.onrender.com/api/health` devolve HTML com `cf-mitigated: challenge` | A Cloudflare do Render ligou o desafio anti-bot e nenhum pedido chega à API, nem o que a acordaria. O Worker dispara um deploy sozinho no primeiro pedido que encontra o desafio (decisão 38 do `life-and-money-web`), e o app abre em 5 a 8 minutos. Se não abrir, confira o secret `RENDER_DEPLOY_HOOK_URL` e os logs do Worker (`npx wrangler tail`). À mão: **Manual Deploy → Deploy latest commit** no painel |
 
 ## Documentação da API em produção
