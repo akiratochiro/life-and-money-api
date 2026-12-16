@@ -17,7 +17,12 @@ public record TransactionResponse(
         String description,
         @Schema(requiredMode = REQUIRED) Instant createdAt,
         @Schema(requiredMode = REQUIRED) Instant updatedAt,
-        @Schema(description = "Quando a transação veio de outra feature (uma retirada da empresa)") TransactionOrigin origin
+        @Schema(description = "Quando a transação veio de outra feature (uma retirada da empresa)") TransactionOrigin origin,
+        @Schema(requiredMode = REQUIRED) PaymentMethod paymentMethod,
+        @Schema(description = "Só no crédito") Long cardId,
+        @Schema(description = "Só no crédito: a compra de que esta é uma parcela") Long cardPurchaseId,
+        @Schema(description = "Só no crédito: qual parcela, a partir de 1") Integer installmentNumber,
+        @Schema(description = "Só no crédito: de quantas parcelas") Integer installmentCount
 ) {
 
     public static TransactionResponse from(Transaction transaction) {
@@ -34,7 +39,12 @@ public record TransactionResponse(
                 transaction.getDescription(),
                 transaction.getCreatedAt(),
                 transaction.getUpdatedAt(),
-                origin
+                origin,
+                transaction.getPaymentMethod(),
+                transaction.getCardId(),
+                transaction.getCardPurchaseId(),
+                transaction.getInstallmentNumber(),
+                transaction.getInstallmentCount()
         );
     }
 }

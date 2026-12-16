@@ -54,6 +54,9 @@ import com.akiratochiro.life_and_money_api.withdrawal.InvalidWithdrawalException
 import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveNotFoundException;
 import com.akiratochiro.life_and_money_api.companyreserve.InvalidReserveMovementException;
 import com.akiratochiro.life_and_money_api.user.InvalidFinancesException;
+import com.akiratochiro.life_and_money_api.card.CardNotFoundException;
+import com.akiratochiro.life_and_money_api.card.InvalidCardOperationException;
+import com.akiratochiro.life_and_money_api.transaction.InvalidPaymentException;
 import com.akiratochiro.life_and_money_api.withdrawal.WithdrawalNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -259,6 +262,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExpenseNotFoundException.class)
     public ProblemDetail handleExpenseNotFound(ExpenseNotFoundException ex) {
         return notFound("Despesa não encontrada", ex);
+    }
+
+    @ExceptionHandler(CardNotFoundException.class)
+    public ProblemDetail handleCardNotFound(CardNotFoundException ex) {
+        return notFound("Cartão não encontrado", ex);
+    }
+
+    @ExceptionHandler(InvalidCardOperationException.class)
+    public ProblemDetail handleInvalidCardOperation(InvalidCardOperationException ex) {
+        return ex.isConflict() ? conflict("Operação de cartão recusada", ex) : unprocessable("Operação de cartão inválida", ex);
+    }
+
+    @ExceptionHandler(InvalidPaymentException.class)
+    public ProblemDetail handleInvalidPayment(InvalidPaymentException ex) {
+        return unprocessable("Forma de pagamento inválida", ex);
     }
 
     @ExceptionHandler(InvalidFinancesException.class)

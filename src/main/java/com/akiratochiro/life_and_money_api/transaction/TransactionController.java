@@ -24,8 +24,7 @@ public class TransactionController {
     @ResponseStatus(HttpStatus.CREATED)
     public TransactionResponse create(@AuthenticationPrincipal Jwt jwt,
                                       @Valid @RequestBody TransactionRequest request) {
-        Transaction transaction = transactionService.create(CurrentUser.id(jwt),
-                request.categoryId(), request.goalId(), request.amount(), request.transactionDate(), request.description());
+        Transaction transaction = transactionService.create(CurrentUser.id(jwt), request);
         return TransactionResponse.from(transaction);
     }
 
@@ -43,8 +42,7 @@ public class TransactionController {
                                       @PathVariable Long id,
                                       @Valid @RequestBody TransactionRequest request) {
         Long userId = CurrentUser.id(jwt);
-        Transaction transaction = transactionService.update(userId, id,
-                request.categoryId(), request.goalId(), request.amount(), request.transactionDate(), request.description());
+        Transaction transaction = transactionService.update(userId, id, request);
         return TransactionResponse.from(transaction, transactionService.originsOf(userId, List.of(id)).get(id));
     }
 

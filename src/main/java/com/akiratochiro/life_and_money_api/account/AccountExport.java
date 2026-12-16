@@ -9,6 +9,7 @@ import com.akiratochiro.life_and_money_api.companyexpense.ExpenseCategoryExportR
 import com.akiratochiro.life_and_money_api.companyexpense.ExpenseResponse;
 import com.akiratochiro.life_and_money_api.companyexpense.RecurringExpenseResponse;
 import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveService;
+import com.akiratochiro.life_and_money_api.card.CardService;
 import com.akiratochiro.life_and_money_api.goal.SavingsGoalResponse;
 import com.akiratochiro.life_and_money_api.invoice.InvoiceExport;
 import com.akiratochiro.life_and_money_api.transaction.TransactionResponse;
@@ -57,6 +58,8 @@ public record AccountExport(
         @Schema(requiredMode = REQUIRED, description = "Obrigações tributárias das empresas") List<ObligationResponse> taxObligations,
         @Schema(requiredMode = REQUIRED, description = "Impostos pagos e declarações entregues") List<TaxPaymentExport> taxPayments,
         @Schema(requiredMode = REQUIRED, description = "Reservas das empresas, com aportes e resgates")
-        List<CompanyReserveService.ExportRow> companyReserves
+        List<CompanyReserveService.ReserveExportRow> companyReserves,
+        @Schema(requiredMode = REQUIRED, description = "Cartões, compras parceladas e pagamentos de fatura")
+        CardService.CardExport cards
 ) {
 }

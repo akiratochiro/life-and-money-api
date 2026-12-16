@@ -147,6 +147,17 @@ Tudo responde sob `/api` (`server.servlet.context-path`): OpenAPI em
   mudá-los (`TransactionOrigins`, inversão como as metas). Excluir a retirada leva o lançamento sempre. Implementador que depende de quem o usa entra por `ObjectProvider` (sem ciclo de beans).
   Distribuição de lucros: sem INSS, IRRF informado, avisos de retenção (R$ 50 mil/mês) e de limite de
   isenção (`taxengine.ProfitDistribution`, `ProfitExemptionLimits` implementado em `tax`), nunca bloqueia.
+- **Reservas da empresa** (`companyreserve`, decisão 36): o reservado continua no caixa e sai só do disponível
+  (`CompanyCashResponse.reserved`); o resgate só libera, a compra é uma despesa avulsa.
+- **Cartões** (`card`, decisão 38): parcela = transação (`payment_method = CREDIT`, `card_purchase_id`), a k-ésima na
+  data da compra + (k − 1) meses, o resto dos centavos na 1ª. A fatura sai da data e do fechamento **na leitura**
+  (`InvoiceCalendar`, puro). A transação só conhece a interface `CardPurchases` (implementada em `card`). Parcela não
+  se edita sozinha (só categoria e descrição, para a compra toda) e excluir leva a compra.
+- **Saldo disponível** (`dashboard/BalanceService`, decisão 39): saldo atual = inicial (`users`, V24) + receitas −
+  despesas na conta/débito − aportes − faturas pagas; disponível = atual − faturas em aberto até a atual − contas não
+  pagas do ciclo do salário. A parcela no crédito nunca sai do saldo atual: sai a fatura paga.
+- **Nomes de record são nomes de schema no OpenAPI**: dois records com o mesmo nome simples (mesmo aninhados) colidem
+  e um some do `schema.d.ts`. Prefixe com a feature (`CardInvoiceResponse`, `BalanceCredit`).
 - **Suporte** (`support`, decisão 34): `POST /support`, só logado, envia na hora pela `EmailSender` para
   `app.support-email` (`SUPPORT_EMAIL`, sem padrão em produção), com `replyTo` do usuário e o texto via
   `PlainEmail.userText` (escapado). `SUPPORT_MESSAGE_PER_USER` = 3/hora. **O endereço nunca vai para o código,

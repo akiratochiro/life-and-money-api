@@ -93,6 +93,18 @@ public class BillService {
     static final int UPCOMING_DAYS = 7;
     static final int OVERDUE_LOOKBACK_MONTHS = 12;
 
+    /**
+     * As contas a pagar ainda não pagas com vencimento no intervalo, para as despesas fixas do saldo disponível
+     * (decisão 39). As a receber ficam de fora.
+     */
+    @Transactional(readOnly = true)
+    public List<BillOccurrenceResponse> unpaidExpensesBetween(Long userId, LocalDate from, LocalDate to) {
+        return occurrencesBetween(userId, from, to).stream()
+                .filter(o -> o.type() == CategoryType.EXPENSE && o.status() != BillStatus.PAID)
+                .filter(o -> !o.dueDate().isBefore(from) && !o.dueDate().isAfter(to))
+                .toList();
+    }
+
     List<BillOccurrenceResponse> occurrencesBetween(Long userId, LocalDate from, LocalDate to) {
         List<ScheduledBill> bills = billRepository.findAllActiveBetween(
                 userId, YearMonth.from(from).atDay(1), YearMonth.from(to).atDay(1));

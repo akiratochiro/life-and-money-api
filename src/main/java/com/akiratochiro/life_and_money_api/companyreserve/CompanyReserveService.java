@@ -114,17 +114,17 @@ public class CompanyReserveService {
 
     // Para a conta
 
-    public record ExportRow(Long id, Long companyId, String name, BigDecimal targetAmount, LocalDate deadline,
+    public record ReserveExportRow(Long id, Long companyId, String name, BigDecimal targetAmount, LocalDate deadline,
                             List<ReserveMovementResponse> movements) {
     }
 
     @Transactional(readOnly = true)
-    public List<ExportRow> listAll(Long userId) {
+    public List<ReserveExportRow> listAll(Long userId) {
         Map<Long, List<ReserveMovementResponse>> byReserve = movements.findAllByUserIdOrderByReserveIdAscDateAscIdAsc(userId).stream()
                 .collect(Collectors.groupingBy(ReserveMovement::getReserveId,
                         Collectors.mapping(ReserveMovementResponse::from, Collectors.toList())));
         return reserves.findAllByUserIdOrderByCompanyIdAscIdAsc(userId).stream()
-                .map(r -> new ExportRow(r.getId(), r.getCompanyId(), r.getName(), r.getTargetAmount(), r.getDeadline(),
+                .map(r -> new ReserveExportRow(r.getId(), r.getCompanyId(), r.getName(), r.getTargetAmount(), r.getDeadline(),
                         byReserve.getOrDefault(r.getId(), List.of())))
                 .toList();
     }

@@ -100,7 +100,7 @@ class AccountIntegrationTest extends IntegrationTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
                         org.hamcrest.Matchers.matchesPattern("attachment; filename=\"life-and-money-\\d{4}-\\d{2}-\\d{2}\\.json\"")))
                 .andExpect(jsonPath("$.profile.email").value("export.ana@test.dev"))
-                .andExpect(jsonPath("$.transactions.length()").value(4)) // inclui o pró-labore lançado
+                .andExpect(jsonPath("$.transactions.length()").value(6)) // inclui o pró-labore lançado e as 2 parcelas do cartão
                 .andExpect(jsonPath("$.budgetItems.length()").value(1))
                 .andExpect(jsonPath("$.goals.length()").value(1))
                 .andExpect(jsonPath("$.goals[0].saved").value(300.00))
@@ -123,6 +123,8 @@ class AccountIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.taxObligations.length()").value(5))
                 .andExpect(jsonPath("$.taxPayments.length()").value(1))
                 .andExpect(jsonPath("$.companyReserves[0].movements.length()").value(1))
+                .andExpect(jsonPath("$.cards.purchases.length()").value(1))
+                .andExpect(jsonPath("$.cards.invoicePayments.length()").value(1))
                 .andReturn();
 
         String body = result.getResponse().getContentAsString();
@@ -259,6 +261,20 @@ class AccountIntegrationTest extends IntegrationTest {
         mockMvc.perform(post("/companies/{id}/reserves/{rid}/movements", company, reserve).with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"kind\": \"DEPOSIT\", \"amount\": 100, \"date\": \"2026-10-30\"}"))
+                .andExpect(status().isCreated());
+
+        // Um cartão com uma compra parcelada no crédito e um pagamento de fatura (decisão 38).
+        Long card = idOf(mockMvc.perform(post("/cards").with(asUser(userId)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lastDigits\": \"4321\", \"kind\": \"VIRTUAL\", \"closingDay\": 3, \"dueDay\": 10, \"limit\": 1000}"))
+                .andExpect(status().isCreated()).andReturn());
+        mockMvc.perform(post("/transactions").with(asUser(userId)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"categoryId": %d, "amount": 200, "transactionDate": "2026-10-30", "paymentMethod": "CREDIT",
+                                 "cardId": %d, "installments": 2}
+                                """.formatted(expense, card)))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/cards/{id}/invoices/{m}/payments", card, "2026-11").with(asUser(userId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"paidOn\": \"2026-10-30\"}"))
                 .andExpect(status().isCreated());
 
         login(email).andExpect(status().isOk());

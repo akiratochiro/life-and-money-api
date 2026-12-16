@@ -15,9 +15,18 @@ import java.time.YearMonth;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final BalanceService balanceService;
 
-    public DashboardController(DashboardService dashboardService){
+    public DashboardController(DashboardService dashboardService, BalanceService balanceService){
         this.dashboardService = dashboardService;
+        this.balanceService = balanceService;
+    }
+
+    @GetMapping("/balance")
+    @io.swagger.v3.oas.annotations.Operation(operationId = "getBalance",
+            summary = "O saldo disponível de hoje: saldo atual − compras no crédito em aberto − despesas fixas do ciclo do salário")
+    public BalanceResponse balance(@AuthenticationPrincipal Jwt jwt) {
+        return balanceService.balance(CurrentUser.id(jwt));
     }
 
     @GetMapping("/expenses-by-category")

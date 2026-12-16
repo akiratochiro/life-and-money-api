@@ -18,6 +18,24 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>{
 
     List<Transaction> findAllByUserIdOrderByTransactionDateAscIdAsc(Long userId);
 
+    List<Transaction> findAllByCardPurchaseIdOrderByInstallmentNumberAsc(Long cardPurchaseId);
+
+    List<Transaction> findAllByUserIdAndCardIdInOrderByTransactionDateAscIdAsc(Long userId, Collection<Long> cardIds);
+
+    boolean existsByCardId(Long cardId);
+
+    @Query("""
+        select new com.akiratochiro.life_and_money_api.transaction.MethodTotal(c.type, t.paymentMethod, sum(t.amount))
+        from Transaction t
+        join Category c on c.id = t.categoryId
+        where t.userId = :userId
+          and t.transactionDate between :start and :end
+        group by c.type, t.paymentMethod
+        """)
+    List<MethodTotal> sumByTypeAndMethod(@Param("userId") Long userId,
+                                         @Param("start") LocalDate start,
+                                         @Param("end") LocalDate end);
+
     List<Transaction> findAllByUserIdAndTransactionDateBetweenOrderByTransactionDateDescIdDesc(
             Long userId, LocalDate start, LocalDate end);
     @Query("""

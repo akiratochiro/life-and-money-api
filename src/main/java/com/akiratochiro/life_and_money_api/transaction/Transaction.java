@@ -21,6 +21,13 @@ public class Transaction {
     private Instant createdAt;
     private Instant updatedAt;
     private Long goalId;
+    @Enumerated(EnumType.STRING)
+    private PaymentMethod paymentMethod = PaymentMethod.ACCOUNT;
+    /** Só na parcela de compra no crédito (decisão 38): o cartão, a compra, e qual parcela de quantas. */
+    private Long cardId;
+    private Long cardPurchaseId;
+    private Integer installmentNumber;
+    private Integer installmentCount;
 
     protected Transaction(){}
 
@@ -69,6 +76,32 @@ public class Transaction {
     }
 
     public Long getGoalId(){ return goalId;}
+
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public Long getCardId() { return cardId; }
+    public Long getCardPurchaseId() { return cardPurchaseId; }
+    public Integer getInstallmentNumber() { return installmentNumber; }
+    public Integer getInstallmentCount() { return installmentCount; }
+
+    /** Uma parcela de compra no crédito. */
+    static Transaction installment(Long userId, Long categoryId, BigDecimal amount, LocalDate date, String description,
+                                   Long cardId, Long cardPurchaseId, int number, int count) {
+        Transaction transaction = new Transaction(userId, categoryId, null, amount, date, description);
+        transaction.paymentMethod = PaymentMethod.CREDIT;
+        transaction.cardId = cardId;
+        transaction.cardPurchaseId = cardPurchaseId;
+        transaction.installmentNumber = number;
+        transaction.installmentCount = count;
+        return transaction;
+    }
+
+    /** Conta ou débito; o crédito nasce só por {@link #installment}. */
+    void payWith(PaymentMethod method) {
+        if (method == PaymentMethod.CREDIT || paymentMethod == PaymentMethod.CREDIT) {
+            throw new IllegalStateException("A parcela no crédito não muda de forma de pagamento");
+        }
+        this.paymentMethod = method;
+    }
 
     public void update(Long categoryId, Long goalId, BigDecimal amount, LocalDate transactionDate, String description){
         this.categoryId = categoryId;

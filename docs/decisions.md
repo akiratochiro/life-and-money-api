@@ -1044,3 +1044,54 @@ finances had only monthly totals, never a bank balance.
 - No separate table: there is one balance per person, and the account deletion already removes the user row.
 
 **Consequences.** Without these fields the personal available balance is simply not shown; nothing else changes.
+
+## 38. Credit cards: one transaction per installment, invoices computed on read
+
+**Context.** The user wanted to register credit cards (last 4 digits, physical or virtual, closing day, due day,
+limit), see current, past and future invoices with "Parcela 2 de 10", and to add credit and debit as payment
+methods of a transaction.
+
+**Decision.**
+- **`transactions.payment_method`** (V25): `ACCOUNT` (Pix, cash, transfer; the default and every existing row),
+  `DEBIT` (leaves the balance like `ACCOUNT`, only the label changes) or `CREDIT`. Income and savings are always
+  `ACCOUNT`; debit and credit are only for expenses (422).
+- **A credit purchase becomes one transaction per installment** (`card_purchases` + `card_id`, `card_purchase_id`,
+  `installment_number`, `installment_count` on the transaction, with a check constraint). Installment k is dated
+  purchase date + (k − 1) months; the cent remainder goes to the first one. Budget and analytics need no change:
+  each installment counts in its own month (the user's choice).
+- **The invoice is computed on read** from the installment date and the card's closing day (`InvoiceCalendar`, pure):
+  a purchase on the closing day or later falls in the next invoice; the due date is in the closing month when its
+  day is greater, otherwise in the next month; day 31 means the last day. Changing the closing day re-buckets
+  past installments, which is accepted for simplicity.
+- **An installment does not exist alone**: editing changes only category and description, for the whole purchase;
+  amount, date, card or count need delete-and-relaunch. Deleting any installment deletes the purchase. (The plan
+  offered "only this one"; it was dropped: a lone installment has no meaning without refunds, which are out of scope.)
+- **Invoice payments** (`card_invoice_payments`): full by default, partial allowed, never above what remains, never in
+  the future. Status: OPEN (before closing), CLOSED, PAID, OVERDUE. Limit used = everything not yet paid, future
+  invoices included, as banks do.
+- **The transaction package does not know cards**: `CardPurchases` lives in `transaction` and is implemented by
+  `card`, like `GoalOwnershipChecker`, through an `ObjectProvider` to avoid a bean cycle.
+- Invoice due dates enter the calendar (`Source.CARD_INVOICE`, `LinkKind.CARD_INVOICE` with `cardId`). A card with
+  purchases or payments can only be archived. The three tables are exported and deleted after the transactions.
+- **No parent/child virtual cards** (in the plan): every card has its own limit and dates.
+
+**Consequences.** Reports stay correct without a special case for installments. Recomputing invoices on read is
+fine for a personal app's volume; a materialized invoice table would be the next step if it ever is not.
+
+## 39. The personal available balance, in the mold of the company cash
+
+**Context.** The home screen's big number should be what can be spent: the current balance minus open credit
+purchases and the fixed bills until the next salary, with the current balance shown smaller.
+
+**Decision.** `GET /dashboard/balance`, always "today" (`BalanceService`):
+- **current** = opening balance + income − expenses paid by account or debit − savings − invoice payments, from the
+  start of the opening balance day to today. A credit installment never leaves the balance; the paid invoice does.
+- **credit** = what remains of the invoices up to each card's current one (future installments are left out: they
+  are not due in this cycle).
+- **fixed** = unpaid *expense* bills due from the last payday to the day before the next one; without a salary day,
+  the current month. Paid bills are already transactions. Overdue bills from older cycles are left out.
+- **available** = current − credit − fixed. Without an opening balance, `configured` is false and only credit and
+  fixed come back.
+
+**Consequences.** One endpoint feeds the card, and the rule lives in one place with an integration test that
+spells out every number. Bills paid with a card are out of scope.

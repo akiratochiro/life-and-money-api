@@ -13,6 +13,7 @@ import com.akiratochiro.life_and_money_api.companyexpense.CompanyExpenseCategory
 import com.akiratochiro.life_and_money_api.companyexpense.CompanyExpenseService;
 import com.akiratochiro.life_and_money_api.companyexpense.ExpenseCategoryExportRow;
 import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveService;
+import com.akiratochiro.life_and_money_api.card.CardService;
 import com.akiratochiro.life_and_money_api.goal.GoalService;
 import com.akiratochiro.life_and_money_api.invoice.InvoiceService;
 import com.akiratochiro.life_and_money_api.ratelimit.RateLimit;
@@ -53,6 +54,7 @@ class AccountService {
     private final WithdrawalService withdrawalService;
     private final TaxService taxService;
     private final CompanyReserveService reserveService;
+    private final CardService cardService;
     private final AccountCredentials accountCredentials;
     private final RateLimiter rateLimiter;
     private final Clock clock;
@@ -72,6 +74,7 @@ class AccountService {
                    WithdrawalService withdrawalService,
                    TaxService taxService,
                    CompanyReserveService reserveService,
+                   CardService cardService,
                    AccountCredentials accountCredentials,
                    RateLimiter rateLimiter,
                    Clock clock) {
@@ -90,6 +93,7 @@ class AccountService {
         this.withdrawalService = withdrawalService;
         this.taxService = taxService;
         this.reserveService = reserveService;
+        this.cardService = cardService;
         this.accountCredentials = accountCredentials;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
@@ -116,7 +120,8 @@ class AccountService {
                 withdrawalService.listAll(userId),
                 taxService.listAllObligations(userId),
                 taxService.listAllPayments(userId),
-                reserveService.listAll(userId));
+                reserveService.listAll(userId),
+                cardService.export(userId));
     }
 
     /**
@@ -146,6 +151,7 @@ class AccountService {
         companyService.deleteAllOf(userId);
         billService.deleteAllOf(userId);
         transactionService.deleteAllOf(userId);
+        cardService.deleteAllOf(userId);
         budgetService.deleteAllOf(userId);
         goalService.deleteAllOf(userId);
         categoryService.deleteAllOf(userId);
