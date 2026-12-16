@@ -5,6 +5,7 @@ import com.akiratochiro.life_and_money_api.company.CompanyService;
 import com.akiratochiro.life_and_money_api.companyexpense.CompanyExpenseService;
 import com.akiratochiro.life_and_money_api.companyexpense.ExpenseMonthResponse;
 import com.akiratochiro.life_and_money_api.companyexpense.ExpenseStatus;
+import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveService;
 import com.akiratochiro.life_and_money_api.invoice.RevenueService;
 import com.akiratochiro.life_and_money_api.tax.ObligationKind;
 import com.akiratochiro.life_and_money_api.tax.TaxOccurrenceResponse;
@@ -42,10 +43,13 @@ public class CompanyOverviewService {
     private final CompanyExpenseService expenseService;
     private final TaxService taxService;
     private final WithdrawalService withdrawalService;
+    private final CompanyReserveService reserveService;
     private final Clock clock;
 
     public CompanyOverviewService(CompanyService companyService, RevenueService revenueService, CompanyExpenseService expenseService,
-                                  TaxService taxService, WithdrawalService withdrawalService, Clock clock) {
+                                  TaxService taxService, WithdrawalService withdrawalService, CompanyReserveService reserveService,
+                                  Clock clock) {
+        this.reserveService = reserveService;
         this.companyService = companyService;
         this.revenueService = revenueService;
         this.expenseService = expenseService;
@@ -96,7 +100,8 @@ public class CompanyOverviewService {
      *       − líquido das retiradas, do começo do dia do saldo inicial até hoje;</li>
      *   <li><b>provisão</b> = todo imposto com previsto, ainda não pago, de competência já começada, vencendo
      *       de 3 meses atrás em diante (a janela dos próximos vencimentos, para os dois cards concordarem);</li>
-     *   <li><b>disponível</b> = saldo − provisão.</li>
+     *   <li><b>reservado</b> = o guardado nas reservas da empresa (decisão 36), que continua no caixa;</li>
+     *   <li><b>disponível</b> = saldo − provisão − reservado.</li>
      * </ul>
      */
     @Transactional(readOnly = true)
@@ -132,11 +137,13 @@ public class CompanyOverviewService {
             }
         }
         BigDecimal provision = currentMonth.add(dueSoon).add(overdue);
+        BigDecimal reserved = reserveService.reservedTotal(companyId);
 
         return new CompanyCashResponse(today, company.getOpeningBalance(), from,
                 new CompanyCashResponse.Balance(balance, revenue, expenses, withdrawals),
                 new CompanyCashResponse.Provision(provision, currentMonth, dueSoon, overdue, withoutExpected),
-                balance.subtract(provision),
+                reserved,
+                balance.subtract(provision).subtract(reserved),
                 governmentShare(userId, companyId, current),
                 CASH_NOTICE);
     }

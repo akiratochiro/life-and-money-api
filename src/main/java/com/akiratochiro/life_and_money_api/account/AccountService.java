@@ -12,6 +12,7 @@ import com.akiratochiro.life_and_money_api.company.ExpectedRevenueService;
 import com.akiratochiro.life_and_money_api.companyexpense.CompanyExpenseCategoryService;
 import com.akiratochiro.life_and_money_api.companyexpense.CompanyExpenseService;
 import com.akiratochiro.life_and_money_api.companyexpense.ExpenseCategoryExportRow;
+import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveService;
 import com.akiratochiro.life_and_money_api.goal.GoalService;
 import com.akiratochiro.life_and_money_api.invoice.InvoiceService;
 import com.akiratochiro.life_and_money_api.ratelimit.RateLimit;
@@ -51,6 +52,7 @@ class AccountService {
     private final CompanyExpenseService expenseService;
     private final WithdrawalService withdrawalService;
     private final TaxService taxService;
+    private final CompanyReserveService reserveService;
     private final AccountCredentials accountCredentials;
     private final RateLimiter rateLimiter;
     private final Clock clock;
@@ -69,6 +71,7 @@ class AccountService {
                    CompanyExpenseService expenseService,
                    WithdrawalService withdrawalService,
                    TaxService taxService,
+                   CompanyReserveService reserveService,
                    AccountCredentials accountCredentials,
                    RateLimiter rateLimiter,
                    Clock clock) {
@@ -86,6 +89,7 @@ class AccountService {
         this.expenseService = expenseService;
         this.withdrawalService = withdrawalService;
         this.taxService = taxService;
+        this.reserveService = reserveService;
         this.accountCredentials = accountCredentials;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
@@ -111,7 +115,8 @@ class AccountService {
                 withdrawalService.listAllPlans(userId),
                 withdrawalService.listAll(userId),
                 taxService.listAllObligations(userId),
-                taxService.listAllPayments(userId));
+                taxService.listAllPayments(userId),
+                reserveService.listAll(userId));
     }
 
     /**
@@ -137,6 +142,7 @@ class AccountService {
         attachmentService.deleteAllOf(userId);
         expenseCategoryService.deleteAllOf(userId);
         expectedRevenueService.deleteAllOf(userId);
+        reserveService.deleteAllOf(userId);
         companyService.deleteAllOf(userId);
         billService.deleteAllOf(userId);
         transactionService.deleteAllOf(userId);

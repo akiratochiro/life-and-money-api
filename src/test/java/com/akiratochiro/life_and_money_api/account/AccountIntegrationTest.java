@@ -122,6 +122,7 @@ class AccountIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.withdrawals[0].personalTransactionId").isNumber())
                 .andExpect(jsonPath("$.taxObligations.length()").value(5))
                 .andExpect(jsonPath("$.taxPayments.length()").value(1))
+                .andExpect(jsonPath("$.companyReserves[0].movements.length()").value(1))
                 .andReturn();
 
         String body = result.getResponse().getContentAsString();
@@ -250,6 +251,14 @@ class AccountIntegrationTest extends IntegrationTest {
                 Long.class, company);
         mockMvc.perform(post("/companies/{id}/taxes/{oid}/occurrences/{c}/payment", company, darf, "2026-10").with(asUser(userId))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 330, \"date\": \"2026-10-30\"}"))
+                .andExpect(status().isCreated());
+        // Uma reserva da empresa com um aporte (decisão 36).
+        Long reserve = idOf(mockMvc.perform(post("/companies/{id}/reserves", company).with(asUser(userId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Equipamento\", \"targetAmount\": 5000}"))
+                .andExpect(status().isCreated()).andReturn());
+        mockMvc.perform(post("/companies/{id}/reserves/{rid}/movements", company, reserve).with(asUser(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\": \"DEPOSIT\", \"amount\": 100, \"date\": \"2026-10-30\"}"))
                 .andExpect(status().isCreated());
 
         login(email).andExpect(status().isOk());

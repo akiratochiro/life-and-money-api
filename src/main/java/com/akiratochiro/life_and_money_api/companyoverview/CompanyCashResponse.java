@@ -19,7 +19,9 @@ public record CompanyCashResponse(
         @Schema(requiredMode = REQUIRED, description = "O saldo inicial vale do começo deste dia") LocalDate openingBalanceDate,
         @Schema(requiredMode = REQUIRED) Balance balance,
         @Schema(requiredMode = REQUIRED) Provision provision,
-        @Schema(requiredMode = REQUIRED, description = "Saldo − provisão; pode ser negativo") BigDecimal available,
+        @Schema(requiredMode = REQUIRED, description = "Guardado nas reservas da empresa: continua no caixa, fora do disponível")
+        BigDecimal reserved,
+        @Schema(requiredMode = REQUIRED, description = "Saldo − provisão − reservado; pode ser negativo") BigDecimal available,
         @Schema(description = "Ausente quando a empresa não tem DAS (Lucro Presumido ou Real)") GovernmentShare governmentShare,
         @Schema(requiredMode = REQUIRED) String notice
 ) {

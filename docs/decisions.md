@@ -1010,3 +1010,22 @@ withdrawals "do not reach the personal balance". With the personal available bal
 
 **Consequences.** Personal income follows the company without a step to forget. The category can no longer
 be chosen at creation; the user recategorizes in the statement, which decision 28 already allows.
+
+## 36. Company reserves keep the money in the cash and take it out of the available
+
+**Context.** The user wanted "Minhas reservas" for the company, in the mold of personal goals: money set aside for
+a purpose, such as buying equipment. The money does not leave the company's bank account when it is reserved.
+
+**Decision.**
+- **New package `companyreserve`** (V23): `company_reserves` (name, target, optional deadline) and
+  `company_reserve_movements` (deposit or withdrawal, amount, date). A reserve's saved amount is the sum of its
+  movements up to today.
+- **The cash does not change; the available does**: `available = balance − tax provision − reserved`. The cash
+  response gained `reserved`. A withdrawal from a reserve only frees the money; the purchase itself is a one-off
+  expense, which is what leaves the balance. No automatic link between the two in this phase.
+- **Rules (422)**: no future date; no withdrawal above what is saved; undoing a deposit cannot leave the reserve
+  negative. Deleting a reserve deletes its movements and frees the money. Writes need an active company.
+- Both tables enter the account export and deletion, before the companies.
+
+**Consequences.** The owner sees what can really be spent without moving money between accounts. Reserves have no
+due date, so the calendar does not know them.
