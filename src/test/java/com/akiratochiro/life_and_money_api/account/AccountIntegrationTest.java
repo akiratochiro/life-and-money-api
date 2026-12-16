@@ -240,11 +240,11 @@ class AccountIntegrationTest extends IntegrationTest {
                                  "paymentDate": "2026-10-30", "grossAmount": 3000}
                                 """.formatted(partner)))
                 .andExpect(status().isCreated());
-        // Lançado nas finanças pessoais (Fase 6): a retirada aponta para uma transação, e a exclusão precisa
-        // apagar a retirada antes dela.
+        // Lançado nas finanças pessoais (decisão 35, na criação): a retirada aponta para uma transação, e a
+        // exclusão precisa apagar a retirada antes dela.
         Long withdrawal = jdbc.queryForObject("select id from withdrawals where company_id = ?", Long.class, company);
-        mockMvc.perform(post("/companies/{id}/withdrawals/{wid}/personal-transaction", company, withdrawal).with(asUser(userId)))
-                .andExpect(status().isCreated());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "select personal_transaction_id from withdrawals where id = ?", Long.class, withdrawal)).isNotNull();
         // O DARF desse pró-labore pago: linha em tax_payments (as obrigações nascem com a empresa).
         Long darf = jdbc.queryForObject("select id from tax_obligations where company_id = ? and kind = 'DARF_PREVIDENCIARIO'",
                 Long.class, company);

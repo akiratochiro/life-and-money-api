@@ -141,10 +141,10 @@ Tudo responde sob `/api` (`server.servlet.context-path`): OpenAPI em
   valores vêm prontos da feature dona. Intervalo de até 62 dias; lembretes = atrasados desde o
   `overdueSince` de cada fonte (3 meses na empresa, 12 nas contas) + próximos 7 dias, sem pagos nem DAS
   zero. Empresa arquivada fica fora. Feature nova com vencimento: implemente a interface, não mexa no calendário.
-- **Ponte PJ → PF** (`withdrawal`, decisão 28): lançar a retirada do "sou eu" cria uma receita com o
-  líquido; a retirada é a fonte do valor e da data (`TransactionService.syncFromOrigin`), e o extrato recusa
-  mudá-los (`TransactionOrigins`, inversão como as metas). Excluir a retirada leva o lançamento só com
-  `deletePersonal`. Implementador que depende de quem o usa entra por `ObjectProvider` (sem ciclo de beans).
+- **Ponte PJ → PF** (`withdrawal`, decisões 28 e 35): criar a retirada do "sou eu" já lança uma receita com o
+  líquido na categoria padrão (o `POST .../personal-transaction` fica para as antigas e as desligadas no
+  extrato); a retirada é a fonte do valor e da data (`TransactionService.syncFromOrigin`), e o extrato recusa
+  mudá-los (`TransactionOrigins`, inversão como as metas). Excluir a retirada leva o lançamento sempre. Implementador que depende de quem o usa entra por `ObjectProvider` (sem ciclo de beans).
   Distribuição de lucros: sem INSS, IRRF informado, avisos de retenção (R$ 50 mil/mês) e de limite de
   isenção (`taxengine.ProfitDistribution`, `ProfitExemptionLimits` implementado em `tax`), nunca bloqueia.
 - **Suporte** (`support`, decisão 34): `POST /support`, só logado, envia na hora pela `EmailSender` para

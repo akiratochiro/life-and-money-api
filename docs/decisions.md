@@ -988,3 +988,25 @@ portfolio.
 
 **Consequences.** Only account holders can write, which keeps bots out, and the address stays private. The
 cost is a Brevo email per message and a deploy variable that must be set before the API starts.
+
+## 35. A withdrawal by the "me" partner launches itself into personal finances
+
+**Context.** Decision 28 made launching explicit: after saving a withdrawal, the user had to tap "Lançar"
+for the net amount to become a personal income. In practice it was skipped, and the user reported that
+withdrawals "do not reach the personal balance". With the personal available balance coming next (plan
+`implementacao_cartoes_saldo_plano.md`), a missing launch would also make that balance wrong.
+
+**Decision.**
+- **Creating** a withdrawal (pró-labore or profit distribution) for the "me" partner launches the net amount
+  in the same database transaction, on the payment date, in the default category ("Pró-labore" or "Lucros
+  distribuídos", created on first use). Other partners' withdrawals never reach the user's finances.
+- **Deleting** the withdrawal always deletes the launched transaction: it only existed because of the
+  withdrawal. The `deletePersonal` parameter is gone (an old client sending it is ignored by Spring).
+- **The launch endpoint stays** for withdrawals created before this decision and for one whose transaction
+  was deleted in the statement (which still only unlinks it). There the category can still be chosen.
+- **No backfill**: old unlaunched withdrawals are not launched retroactively, which would change past months
+  without the user noticing.
+- Everything else from decision 28 holds: the withdrawal is the source of the amount and the date.
+
+**Consequences.** Personal income follows the company without a step to forget. The category can no longer
+be chosen at creation; the user recategorizes in the statement, which decision 28 already allows.

@@ -44,10 +44,9 @@ public class WithdrawalController {
     @DeleteMapping("/withdrawals/{withdrawalId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteWithdrawal",
-            summary = "Exclui a retirada; com deletePersonal, também o lançamento nas finanças pessoais (sem ele, o lançamento fica)")
-    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long companyId, @PathVariable Long withdrawalId,
-                       @RequestParam(defaultValue = "false") boolean deletePersonal) {
-        service.delete(CurrentUser.id(jwt), companyId, withdrawalId, deletePersonal);
+            summary = "Exclui a retirada e, se lançada, o lançamento nas finanças pessoais")
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long companyId, @PathVariable Long withdrawalId) {
+        service.delete(CurrentUser.id(jwt), companyId, withdrawalId);
     }
 
     @PostMapping("/withdrawals/{withdrawalId}/personal-transaction")

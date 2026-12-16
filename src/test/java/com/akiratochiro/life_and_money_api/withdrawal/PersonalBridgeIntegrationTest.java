@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * A ponte PJ → PF (Fase 6): o pró-labore de 3.000 (10/2026, pago em 30/10) tem líquido de 2.670,00
+ * A ponte PJ → PF (Fase 6; automática desde a decisão 35): o pró-labore de 3.000 (10/2026, pago em 30/10) tem líquido de 2.670,00
  * (INSS 330, IRRF zero), e é esse valor que entra como receita. Hoje: 11/11/2026.
  */
 class PersonalBridgeIntegrationTest extends IntegrationTest {
@@ -31,16 +31,14 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
         clock.setTo(Instant.parse("2026-11-11T15:00:00Z"));
     }
 
+    /** Decisão 35: a retirada do "sou eu" já nasce lançada, com o líquido e a categoria padrão. */
     @Test
-    void launchingCreatesAnIncomeWithTheNetAndTheDefaultCategoryOnce() throws Exception {
+    void myWithdrawalIsLaunchedWithTheNetAndTheDefaultCategoryWhenCreated() throws Exception {
         Long ana = register("ponte.lancar@test.dev");
         Long company = company(ana);
         Long me = me(ana, company);
         Long october = proLabore(ana, company, me, "2026-10", "2026-10-30", "3000");
 
-        launch(ana, company, october, null)
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.personalTransactionId").isNumber());
         mockMvc.perform(get("/transactions").param("month", "2026-10").with(asUser(ana)))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].amount").value(2670.00))
@@ -53,13 +51,14 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Esta retirada já está lançada nas suas finanças."));
 
-        Long november = proLabore(ana, company, me, "2026-11", "2026-11-10", "3000");
-        launch(ana, company, november, null).andExpect(status().isCreated());
-        Long profit = idOf(mockMvc.perform(post("/companies/{id}/withdrawals", company).with(asUser(ana))
+        mockMvc.perform(post("/companies/{id}/withdrawals", company).with(asUser(ana))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ProfitDistributionIntegrationTest.distribution(me, "2026-11-10", "1000", null)))
-                .andReturn());
-        launch(ana, company, profit, null).andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.personalTransactionId").isNumber());
+        mockMvc.perform(get("/transactions").param("month", "2026-11").with(asUser(ana)))
+                .andExpect(jsonPath("$[0].amount").value(1000.00))
+                .andExpect(jsonPath("$[0].description").value("Lucros · Ana Design"));
 
         mockMvc.perform(get("/categories").with(asUser(ana)))
                 .andExpect(jsonPath("$[?(@.name == 'Pró-labore')].type", contains("INCOME")))
@@ -67,18 +66,35 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void launchRules() throws Exception {
-        Long ana = register("ponte.regras@test.dev");
+    void anotherPartnersWithdrawalStaysOutOfMyFinances() throws Exception {
+        Long ana = register("ponte.socio@test.dev");
         Long company = company(ana);
         Long partner = idOf(mockMvc.perform(post("/companies/{id}/partners", company).with(asUser(ana))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Bruno\"}")).andReturn());
-        Long brunos = proLabore(ana, company, partner, "2026-10", "2026-10-30", "3000");
-        Long mine = proLabore(ana, company, me(ana, company), "2026-10", "2026-10-30", "3000");
-        Long expense = createCategory(ana, "Padaria da esquina", "EXPENSE");
+        mockMvc.perform(post("/companies/{id}/withdrawals", company).with(asUser(ana))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(WithdrawalIntegrationTest.body(partner, "2026-10", "2026-10-30", "3000")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.personalTransactionId").doesNotExist());
+        Long brunos = JsonPath.parse(mockMvc.perform(get("/companies/{id}/withdrawals", company).param("year", "2026")
+                .with(asUser(ana))).andReturn().getResponse().getContentAsString()).read("$[0].id", Long.class);
 
+        mockMvc.perform(get("/transactions").param("month", "2026-10").with(asUser(ana))).andExpect(jsonPath("$").isEmpty());
         launch(ana, company, brunos, null)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Só a retirada do sócio que é você entra nas suas finanças."));
+    }
+
+    /** O lançamento apagado no extrato pode voltar pelo botão, e aí com a categoria escolhida. */
+    @Test
+    void relaunchingAfterDeletingInTheStatementAcceptsOnlyAnIncomeCategory() throws Exception {
+        Long ana = register("ponte.regras@test.dev");
+        Long company = company(ana);
+        Long mine = proLabore(ana, company, me(ana, company), "2026-10", "2026-10-30", "3000");
+        mockMvc.perform(delete("/transactions/{id}", personalOf(ana, company, mine)).with(asUser(ana)))
+                .andExpect(status().isNoContent());
+        Long expense = createCategory(ana, "Padaria da esquina", "EXPENSE");
+
         launch(ana, company, mine, expense)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("Escolha uma categoria de receita."));
@@ -95,7 +111,7 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
         Long company = company(ana);
         Long me = me(ana, company);
         Long id = proLabore(ana, company, me, "2026-10", "2026-10-30", "3000");
-        Long transaction = transactionOf(launch(ana, company, id, null));
+        Long transaction = personalOf(ana, company, id);
 
         mockMvc.perform(put("/companies/{id}/withdrawals/{wid}", company, id).with(asUser(ana))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -118,35 +134,25 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void deletingFromEitherSideAsksAboutTheOther() throws Exception {
+    void deletingTheWithdrawalTakesTheLaunchAndDeletingTheLaunchKeepsTheWithdrawal() throws Exception {
         Long ana = register("ponte.excluir@test.dev");
         Long company = idOf(mockMvc.perform(post("/companies").with(asUser(ana)).contentType(MediaType.APPLICATION_JSON)
                         .content(ProfitDistributionIntegrationTest.SIMPLES.replace("2026-10-01", "2026-01-01")))
                 .andExpect(status().isCreated()).andReturn());
         Long me = me(ana, company);
 
-        // Pela empresa, sem levar o lançamento: ele fica, sem a origem.
-        Long first = proLabore(ana, company, me, "2026-08", "2026-08-29", "3000");
-        Long kept = transactionOf(launch(ana, company, first, null));
+        // Pela empresa: o lançamento vai junto.
+        Long first = proLabore(ana, company, me, "2026-09", "2026-09-30", "3000");
         mockMvc.perform(delete("/companies/{id}/withdrawals/{wid}", company, first).with(asUser(ana)))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(get("/transactions").param("month", "2026-08").with(asUser(ana)))
-                .andExpect(jsonPath("$[0].id").value(kept))
-                .andExpect(jsonPath("$[0].origin").value(nullValue()));
-
-        // Pela empresa, levando o lançamento junto.
-        Long second = proLabore(ana, company, me, "2026-09", "2026-09-30", "3000");
-        launch(ana, company, second, null);
-        mockMvc.perform(delete("/companies/{id}/withdrawals/{wid}", company, second).param("deletePersonal", "true").with(asUser(ana)))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/transactions").param("month", "2026-09").with(asUser(ana))).andExpect(jsonPath("$").isEmpty());
 
         // Pelo extrato: a retirada fica, sem a ligação.
-        Long third = proLabore(ana, company, me, "2026-10", "2026-10-30", "3000");
-        Long transaction = transactionOf(launch(ana, company, third, null));
-        mockMvc.perform(delete("/transactions/{id}", transaction).with(asUser(ana))).andExpect(status().isNoContent());
+        Long second = proLabore(ana, company, me, "2026-10", "2026-10-30", "3000");
+        mockMvc.perform(delete("/transactions/{id}", personalOf(ana, company, second)).with(asUser(ana)))
+                .andExpect(status().isNoContent());
         mockMvc.perform(get("/companies/{id}/withdrawals", company).param("year", "2026").with(asUser(ana)))
-                .andExpect(jsonPath("$[?(@.id == " + third + ")].personalTransactionId", contains(nullValue())));
+                .andExpect(jsonPath("$[?(@.id == " + second + ")].personalTransactionId", contains(nullValue())));
     }
 
     @Test
@@ -191,9 +197,12 @@ class PersonalBridgeIntegrationTest extends IntegrationTest {
         return mockMvc.perform(request);
     }
 
-    Long transactionOf(ResultActions launched) throws Exception {
-        return JsonPath.parse(launched.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
-                .read("$.personalTransactionId", Long.class);
+    /** O lançamento pessoal da retirada, pela lista da empresa. */
+    Long personalOf(Long userId, Long companyId, Long withdrawalId) throws Exception {
+        String body = mockMvc.perform(get("/companies/{id}/withdrawals", companyId).param("year", "2026").with(asUser(userId)))
+                .andReturn().getResponse().getContentAsString();
+        List<Integer> ids = JsonPath.parse(body).read("$[?(@.id == " + withdrawalId + ")].personalTransactionId");
+        return ids.getFirst().longValue();
     }
 
     ResultActions updateTransaction(Long userId, Long id, Long categoryId, String amount, String date, String description) throws Exception {

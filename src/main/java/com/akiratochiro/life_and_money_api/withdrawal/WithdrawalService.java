@@ -98,6 +98,7 @@ public class WithdrawalService {
         try {
             Withdrawal withdrawal = withdrawals.saveAndFlush(new Withdrawal(userId, companyId, partner.getId(),
                     WithdrawalKind.PRO_LABORE, competence, request.paymentDate(), request.grossAmount(), taxes.inss(), taxes.irrf()));
+            launchIfMine(userId, company, partner, withdrawal);
             return response(withdrawal, taxes.calculated());
         } catch (DataIntegrityViolationException e) {
             throw new InvalidWithdrawalException("Já existe o pró-labore de " + MONTH.format(competence) + " para "
@@ -129,17 +130,17 @@ public class WithdrawalService {
     }
 
     /**
-     * Exclui a retirada. Lançada nas finanças pessoais, a transação vai junto só com
-     * {@code deletePersonal}; sem ele, fica, só perde a ligação (o front pergunta).
+     * Exclui a retirada e, se ela estiver lançada nas finanças pessoais, o lançamento junto (decisão 35):
+     * a retirada é a fonte do valor, e uma receita sem ela não existiria.
      */
     @Transactional
-    public void delete(Long userId, Long companyId, Long withdrawalId, boolean deletePersonal) {
+    public void delete(Long userId, Long companyId, Long withdrawalId) {
         companyService.getActiveOwned(userId, companyId);
         Withdrawal withdrawal = find(companyId, withdrawalId);
         Long transactionId = withdrawal.getPersonalTransactionId();
         withdrawals.delete(withdrawal);
         withdrawals.flush();
-        if (transactionId != null && deletePersonal) {
+        if (transactionId != null) {
             transactionService.delete(userId, transactionId);
         }
     }
@@ -152,7 +153,9 @@ public class WithdrawalService {
     /**
      * Lança o líquido da retirada como receita nas finanças pessoais, na data do pagamento. Só a do
      * sócio "sou eu". Sem categoria escolhida, usa "Pró-labore" ou "Lucros distribuídos", criada no
-     * primeiro lançamento (ou a ativa com esse nome que o usuário já tenha).
+     * primeiro lançamento (ou a ativa com esse nome que o usuário já tenha). Desde a decisão 35, a
+     * retirada nova já nasce lançada; este caminho fica para as antigas e para a que perdeu o lançamento
+     * no extrato.
      */
     @Transactional
     public WithdrawalResponse launch(Long userId, Long companyId, Long withdrawalId, Long categoryId) {
@@ -164,6 +167,18 @@ public class WithdrawalService {
         if (withdrawal.getPersonalTransactionId() != null) {
             throw new InvalidWithdrawalException("Esta retirada já está lançada nas suas finanças.", true);
         }
+        linkPersonal(userId, company, withdrawal, categoryId);
+        return response(withdrawal, isCalculated(withdrawal.getCompetenceMonth()));
+    }
+
+    /** A retirada nova do sócio "sou eu" entra nas finanças pessoais na hora, na categoria padrão (decisão 35). */
+    private void launchIfMine(Long userId, Company company, Partner partner, Withdrawal withdrawal) {
+        if (partner.isMe()) {
+            linkPersonal(userId, company, withdrawal, null);
+        }
+    }
+
+    private void linkPersonal(Long userId, Company company, Withdrawal withdrawal, Long categoryId) {
         boolean proLabore = withdrawal.getKind() == WithdrawalKind.PRO_LABORE;
         Category category = categoryId != null
                 ? categoryService.getActiveOwned(userId, categoryId)
@@ -176,7 +191,6 @@ public class WithdrawalService {
                 withdrawal.getPaymentDate(), label(withdrawal, company.getName()));
         withdrawal.linkTo(transaction.getId());
         withdrawals.flush();
-        return response(withdrawal, isCalculated(withdrawal.getCompetenceMonth()));
     }
 
     /** A transação excluída no extrato: a retirada fica, sem a ligação. */
@@ -250,6 +264,7 @@ public class WithdrawalService {
         Taxes taxes = distributionTaxes(company, request);
         Withdrawal withdrawal = withdrawals.saveAndFlush(new Withdrawal(userId, company.getId(), partner.getId(),
                 WithdrawalKind.DISTRIBUICAO_LUCROS, null, request.paymentDate(), request.grossAmount(), BigDecimal.ZERO, taxes.irrf()));
+        launchIfMine(userId, company, partner, withdrawal);
         return distributionResponse(userId, withdrawal);
     }
 
