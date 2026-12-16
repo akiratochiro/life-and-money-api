@@ -53,6 +53,7 @@ import com.akiratochiro.life_and_money_api.user.UserNotFoundException;
 import com.akiratochiro.life_and_money_api.withdrawal.InvalidWithdrawalException;
 import com.akiratochiro.life_and_money_api.companyreserve.CompanyReserveNotFoundException;
 import com.akiratochiro.life_and_money_api.companyreserve.InvalidReserveMovementException;
+import com.akiratochiro.life_and_money_api.user.InvalidFinancesException;
 import com.akiratochiro.life_and_money_api.withdrawal.WithdrawalNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -258,6 +259,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExpenseNotFoundException.class)
     public ProblemDetail handleExpenseNotFound(ExpenseNotFoundException ex) {
         return notFound("Despesa não encontrada", ex);
+    }
+
+    @ExceptionHandler(InvalidFinancesException.class)
+    public ProblemDetail handleInvalidFinances(InvalidFinancesException ex) {
+        return unprocessable("Dados financeiros inválidos", ex);
     }
 
     @ExceptionHandler(CompanyReserveNotFoundException.class)

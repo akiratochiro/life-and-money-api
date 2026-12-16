@@ -1029,3 +1029,18 @@ a purpose, such as buying equipment. The money does not leave the company's bank
 
 **Consequences.** The owner sees what can really be spent without moving money between accounts. Reserves have no
 due date, so the calendar does not know them.
+
+## 37. Salary day and opening balance live on the user
+
+**Context.** The personal available balance (decision 39) needs a starting point and the salary cycle. Personal
+finances had only monthly totals, never a bank balance.
+
+**Decision.**
+- **Three optional columns on `users`** (V24): `salary_day` (1–31; 31 means the last day in short months),
+  `opening_balance` and `opening_balance_date`, which exist together or not at all (check constraint). The balance
+  may be negative (overdraft).
+- **`PUT /users/me/finances`** sets the three at once; `GET /users/me` returns them. The date cannot be in the
+  future. Changing the opening balance recomputes the current balance from scratch, as the company's does.
+- No separate table: there is one balance per person, and the account deletion already removes the user row.
+
+**Consequences.** Without these fields the personal available balance is simply not shown; nothing else changes.

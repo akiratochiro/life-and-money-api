@@ -5,6 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,6 +16,7 @@ public class UserService {
    private final UserRepository userRepository;
    private final PasswordEncoder passwordEncoder;
    private final ApplicationEventPublisher eventPublisher;
+   private final Clock clock;
 
     /**
      * Hash de uma senha que ninguém tem, gerado com o mesmo encoder (e o mesmo custo) dos hashes de
@@ -23,7 +27,9 @@ public class UserService {
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher eventPublisher) {
+                       ApplicationEventPublisher eventPublisher,
+                       Clock clock) {
+        this.clock = clock;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
@@ -109,6 +115,23 @@ public class UserService {
     public void delete(Long userId) {
         userRepository.deleteById(userId);
         eventPublisher.publishEvent(new CredentialsChangedEvent(userId));
+    }
+
+    /**
+     * O dia do salário e o saldo inicial (decisão 37). Trocar o saldo inicial recalcula o saldo atual
+     * inteiro, como no caixa da empresa: ele é a base, não um lançamento.
+     */
+    @Transactional
+    public User changeFinances(Long userId, Integer salaryDay, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+        if ((openingBalance == null) != (openingBalanceDate == null)) {
+            throw new InvalidFinancesException("Informe o saldo junto com a data dele.");
+        }
+        if (openingBalanceDate != null && openingBalanceDate.isAfter(LocalDate.now(clock))) {
+            throw new InvalidFinancesException("A data do saldo não pode estar no futuro.");
+        }
+        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        user.changeFinances(salaryDay, openingBalance, openingBalanceDate);
+        return user;
     }
 
     @Transactional

@@ -2,7 +2,9 @@ package com.akiratochiro.life_and_money_api.user;
 
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -20,6 +22,12 @@ public class User{
 
     /** Sobe a cada troca de senha; ver {@link CredentialsVersions}. */
     private int credentialsVersion;
+
+    /** O dia do mês em que o salário cai (decisão 37); 31 vale o último dia nos meses curtos. */
+    private Integer salaryDay;
+    /** O saldo da conta no começo de {@link #openingBalanceDate}; os dois existem juntos ou nenhum. */
+    private BigDecimal openingBalance;
+    private LocalDate openingBalanceDate;
 
     protected User(){}
 
@@ -52,6 +60,24 @@ public class User{
 
     public int getCredentialsVersion() {
         return credentialsVersion;
+    }
+
+    public Integer getSalaryDay() {
+        return salaryDay;
+    }
+
+    public BigDecimal getOpeningBalance() {
+        return openingBalance;
+    }
+
+    public LocalDate getOpeningBalanceDate() {
+        return openingBalanceDate;
+    }
+
+    void changeFinances(Integer salaryDay, BigDecimal openingBalance, LocalDate openingBalanceDate) {
+        this.salaryDay = salaryDay;
+        this.openingBalance = openingBalance;
+        this.openingBalanceDate = openingBalanceDate;
     }
 
     /**
