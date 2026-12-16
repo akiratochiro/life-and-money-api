@@ -10,7 +10,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 /**
  * O que a pré-visualização diz sobre um arquivo. Nada foi gravado: salvar é um segundo pedido.
  *
- * @param fileType o tipo reconhecido; um PDF é recusado com a orientação de enviar o XML
+ * @param fileType o tipo reconhecido: XML ou PDF (DANFSe)
  */
 public record InvoicePreview(
         @Schema(requiredMode = REQUIRED) String filename,
@@ -18,14 +18,14 @@ public record InvoicePreview(
         @Schema(requiredMode = REQUIRED) Status status,
         @Schema(description = "O que fazer com este arquivo, quando há algo a dizer") String message,
         @Schema(requiredMode = REQUIRED, description = "Avisos que não impedem salvar") List<String> warnings,
-        @Schema(description = "O que foi lido do XML") InvoiceData fields
+        @Schema(description = "O que foi lido do arquivo") InvoiceData fields
 ) {
     public enum Status {
-        /** Lida do XML e pronta para salvar, com os valores travados. */
+        /** Lida do XML ou do PDF e pronta para salvar, com os valores travados. */
         READY,
         /** A empresa já tem esta nota. */
         DUPLICATE,
-        /** Não pode entrar: PDF (só XML, por enquanto), arquivo inválido, outro CNPJ, homologação, antes da abertura. */
+        /** Não pode entrar: arquivo inválido, PDF não reconhecido, outro CNPJ, homologação, antes da abertura. */
         REJECTED
     }
 

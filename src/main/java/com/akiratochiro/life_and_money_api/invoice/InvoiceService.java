@@ -24,17 +24,14 @@ import java.util.Set;
  * diz o que encontrou, sem gravar nada; salvar é um segundo pedido, arquivo por arquivo. Assim uma
  * pré-visualização abandonada não deixa arquivo órfão, e não precisa de job de limpeza.
  *
- * <p>Só o XML entra, por enquanto (atualização da decisão 20): os valores vêm do documento assinado e
- * ficam travados. Um PDF é recusado com a orientação de baixar o XML.
+ * <p>Entram o XML e o PDF do padrão nacional (DANFSe), atualização de 16/12/2026 da decisão 20. Nos
+ * dois, os valores vêm do arquivo e ficam travados: salvar relê o arquivo. O PDF que não fecha é
+ * recusado com a orientação de enviar o XML.
  */
 @Service
 public class InvoiceService {
 
-    /** O que é guardado: só o XML. O PDF é reconhecido apenas para a recusa explicar o que fazer. */
-    static final Set<FileType> ACCEPTED = Set.of(FileType.XML);
-    private static final Set<FileType> RECOGNIZED = Set.of(FileType.XML, FileType.PDF);
-    static final String XML_ONLY = "Por enquanto, as notas entram só pelo XML. Baixe o XML da nota no portal da NFS-e "
-            + "(o mesmo lugar de onde vem o PDF) e envie esse arquivo.";
+    static final Set<FileType> ACCEPTED = Set.of(FileType.XML, FileType.PDF);
     static final int MAX_FILES = 10;
     private static final DateTimeFormatter BR_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -65,17 +62,14 @@ public class InvoiceService {
     private InvoicePreview previewOne(Company company, Upload file) {
         FileType type;
         try {
-            type = AttachmentService.check(file.filename(), file.content(), RECOGNIZED);
+            type = AttachmentService.check(file.filename(), file.content(), ACCEPTED);
         } catch (InvalidAttachmentException e) {
             return InvoicePreview.rejected(file.filename(), null, e.getMessage());
-        }
-        if (type == FileType.PDF) {
-            return InvoicePreview.rejected(file.filename(), type, XML_ONLY);
         }
 
         ParsedInvoice parsed;
         try {
-            parsed = NfseXmlParser.parse(file.content());
+            parsed = parse(type, file.content());
             checkRules(company, parsed);
         } catch (InvoiceParseException | InvalidInvoiceException e) {
             return InvoicePreview.rejected(file.filename(), type, e.getMessage());
@@ -90,16 +84,14 @@ public class InvoiceService {
     }
 
     /**
-     * Salva uma nota a partir do XML: o servidor relê o arquivo e usa só os valores dele, que não
-     * mudam depois (só o status muda).
+     * Salva uma nota: o servidor relê o arquivo (XML ou PDF) e usa só os valores dele, que não mudam
+     * depois (só o status muda).
      */
     @Transactional
     public Invoice save(Long userId, Long companyId, Upload file) {
         Company company = companyService.getActiveOwned(userId, companyId);
-        if (AttachmentService.check(file.filename(), file.content(), RECOGNIZED) == FileType.PDF) {
-            throw new InvalidInvoiceException(XML_ONLY);
-        }
-        ParsedInvoice parsed = NfseXmlParser.parse(file.content());
+        FileType type = AttachmentService.check(file.filename(), file.content(), ACCEPTED);
+        ParsedInvoice parsed = parse(type, file.content());
         checkRules(company, parsed);
         InvoiceFields fields = InvoiceFields.from(parsed);
 
@@ -112,7 +104,8 @@ public class InvoiceService {
         try {
             // saveAndFlush: o UNIQUE do banco barra a mesma nota enviada em dois cliques simultâneos,
             // e o erro precisa aparecer aqui para virar a mesma mensagem amigável.
-            invoice = repository.saveAndFlush(new Invoice(userId, companyId, attachment.getId(), InvoiceSource.XML,
+            invoice = repository.saveAndFlush(new Invoice(userId, companyId, attachment.getId(),
+                    type == FileType.PDF ? InvoiceSource.PDF : InvoiceSource.XML,
                     fields, parsed.replacedAccessKey()));
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateInvoiceException("Você já cadastrou esta nota.");
@@ -193,7 +186,11 @@ public class InvoiceService {
         return repository.findByIdAndCompanyId(invoiceId, companyId).orElseThrow(InvoiceNotFoundException::new);
     }
 
-    /** Regras de uma nota lida do XML, que traz o ambiente e o CNPJ do prestador. */
+    private static ParsedInvoice parse(FileType type, byte[] content) {
+        return type == FileType.PDF ? DanfsePdfParser.parse(content) : NfseXmlParser.parse(content);
+    }
+
+    /** Regras de uma nota, que traz o ambiente e o CNPJ do prestador (no XML e no DANFSe). */
     private void checkRules(Company company, ParsedInvoice parsed) {
         if (parsed.homologation()) {
             throw new InvalidInvoiceException("Esta é uma nota de homologação (ambiente de testes), sem valor fiscal. "

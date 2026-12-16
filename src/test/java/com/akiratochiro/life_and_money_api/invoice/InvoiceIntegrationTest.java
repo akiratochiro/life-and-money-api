@@ -157,21 +157,51 @@ class InvoiceIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("CANCELADA"));
     }
 
-    /** Por enquanto só o XML entra: o PDF é reconhecido para a recusa dizer o que fazer. */
+    /** O PDF do padrão nacional (DANFSe) entra como o XML: lido de novo ao salvar, com os valores travados. */
     @Test
-    void aPdfIsRefusedWithTheGuidanceToSendTheXml() throws Exception {
+    void aDanfsePdfIsReadAndSavedLikeTheXml() throws Exception {
         Long ana = register("nota.pdf@test.dev");
         Long company = createCompany(ana, PROVIDER_CNPJ);
-        String message = "Por enquanto, as notas entram só pelo XML. Baixe o XML da nota no portal da NFS-e "
-                + "(o mesmo lugar de onde vem o PDF) e envie esse arquivo.";
+        byte[] pdf = new TestDanfse().bytes();
 
-        preview(ana, company, file("files", "nota.pdf", "application/pdf", TestPdfs.minimal()))
+        preview(ana, company, file("files", "nota.pdf", "application/pdf", pdf))
+                .andExpect(jsonPath("$[0].fileType").value("PDF"))
+                .andExpect(jsonPath("$[0].status").value("READY"))
+                .andExpect(jsonPath("$[0].fields.number").value("42"))
+                .andExpect(jsonPath("$[0].fields.accessKey").value(TestDanfse.KEY))
+                .andExpect(jsonPath("$[0].fields.netAmount").value(1000.00));
+        list(ana, company, 2026).andExpect(jsonPath("$").isEmpty());
+
+        save(ana, company, file("file", "nota.pdf", "application/pdf", pdf))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.source").value("PDF"))
+                .andExpect(jsonPath("$.competenceDate").value("2026-10-31"))
+                .andExpect(jsonPath("$.serviceAmount").value(1000.00))
+                .andExpect(jsonPath("$.takerName").value("CLIENTE EXEMPLO LTDA"));
+
+        preview(ana, company, file("files", "nota.pdf", "application/pdf", pdf))
+                .andExpect(jsonPath("$[0].status").value("DUPLICATE"));
+    }
+
+    @Test
+    void aPdfThatIsNotADanfseOrIsHomologationIsRefused() throws Exception {
+        Long ana = register("nota.pdf.estranho@test.dev");
+        Long company = createCompany(ana, PROVIDER_CNPJ);
+        TestDanfse homologation = new TestDanfse();
+        homologation.environment = "Homologação";
+
+        preview(ana, company,
+                file("files", "scan.pdf", "application/pdf", TestDanfse.withoutText()),
+                file("files", "teste.pdf", "application/pdf", homologation.bytes()))
                 .andExpect(jsonPath("$[0].fileType").value("PDF"))
                 .andExpect(jsonPath("$[0].status").value("REJECTED"))
-                .andExpect(jsonPath("$[0].message").value(message));
-        save(ana, company, file("file", "nota.pdf", "application/pdf", TestPdfs.minimal()))
+                .andExpect(jsonPath("$[0].message").value(DanfsePdfParser.NOT_RECOGNIZED))
+                .andExpect(jsonPath("$[1].status").value("REJECTED"))
+                .andExpect(jsonPath("$[1].message", containsString("homologação")));
+        save(ana, company, file("file", "scan.pdf", "application/pdf", TestDanfse.withoutText()))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value(message));
+                .andExpect(jsonPath("$.detail").value(DanfsePdfParser.NOT_RECOGNIZED));
+        list(ana, company, 2026).andExpect(jsonPath("$").isEmpty());
     }
 
     /** O tipo vem dos primeiros bytes: o nome e o Content-Type mandados pelo navegador não contam. */

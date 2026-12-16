@@ -69,8 +69,8 @@ account only ever sees its own data.
   (July 2026 rule) validated, partners, archiving, and a CNPJ lookup through the BrasilAPI that
   pre-fills the form and never blocks it
 - **Invoices (NFS-e)**: upload in two steps (a preview that saves nothing, then save per file) of the
-  national-standard XML, whose paths were checked against the official XSDs (PDFs are refused with
-  the guidance to send the XML); values are locked, notes from another CNPJ, homologation notes and
+  national-standard XML, whose paths were checked against the official XSDs, or of its PDF (DANFSe
+  v2.0), read cell by cell with PDFBox and accepted only when it adds up; values are locked, notes from another CNPJ, homologation notes and
   duplicates are refused, a replacement cancels the note it replaces, and the original file is kept in
   Postgres with the type detected from its bytes, 2 MB per file and a 50 MB quota per user. The XML
   parser refuses any DOCTYPE (XXE)

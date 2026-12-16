@@ -597,6 +597,38 @@ parser, manual entry, field correction (`PUT`) and the PDFBox dependency were re
 migration. The reason: a parser built without a real DANFSe would pass its tests and fail on real
 files, and every value from the XML is exact and locked.
 
+*Update (16/12/2026):* with a real DANFSe v2.0 and its XML in hand, **the PDF is accepted again, with
+locked values like the XML**, in place of the suggestion-and-confirm flow:
+- **How it is read.** The DANFSe is a grid: label on top, value right below in the same column. PDFBox
+  hands over each cell as a piece of text with its position, so `DanfsePdfParser` takes the cell
+  below each label and aligned with it. Labels that repeat (the provider's and the taker's name) are
+  looked up from their section title. On the real note, every field matched the XML.
+- **It enters only if it adds up:**
+  - every label is found;
+  - the 50-digit key carries the provider's CNPJ (positions 10 to 23 of the national key);
+  - the withheld ISS, IRRF and INSS add up to the printed total.
+
+  Otherwise the refusal asks for the XML. The same happens with withheld PIS, COFINS or CSLL: the
+  DANFSe prints them as one sum, and only the XML separates them.
+- **Same rules as the XML:**
+  - issue date: the DPS's, as `dhEmi`;
+  - homologation: "Tipo de Ambiente" other than "Produção";
+  - the other company rules, duplicates and the `READY` status are shared.
+
+  Saving reads the PDF again, and the note gets `source = PDF`.
+- **Not read from the PDF:** the key of a replaced note. A replacement sent as a PDF does not cancel
+  the old one by itself.
+- **Not covered:** scanned PDFs and municipal (non-national) layouts. Both are refused with the
+  guidance to send the XML. There is still no manual entry.
+- **Tests** draw a synthetic DANFSe with fictitious data in the same positions (`TestDanfse`). The
+  real note never enters the repository.
+- PDFBox 3.0.8 (Apache 2.0, free), with the stream cache in a temp file so a compressed PDF does not
+  inflate in the free instance's memory.
+
+**Trade-off.** A layout is not a contract: if the national portal moves a label, PDFs start being
+refused (never read wrong, thanks to the checks above), and the fix is a new sample and new
+positions. The XML stays the more robust path.
+
 ## 21. Company expenses: recurring ones computed like bills, one-offs as facts, system-owned "Taxes"
 
 **Context.** Companies spend on rent, an accountant, software, equipment. Some expenses repeat

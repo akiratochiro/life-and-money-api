@@ -30,7 +30,7 @@ public class InvoiceController {
 
     @PostMapping(path = "/parse", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "previewInvoices",
-            summary = "Lê até 10 arquivos XML e diz o que encontrou em cada um; não grava nada")
+            summary = "Lê até 10 arquivos (XML ou PDF da NFS-e nacional) e diz o que encontrou em cada um; não grava nada")
     public List<InvoicePreview> preview(@AuthenticationPrincipal Jwt jwt, @PathVariable Long companyId,
                                         @RequestPart("files") List<MultipartFile> files) {
         return invoiceService.preview(CurrentUser.id(jwt), companyId, files.stream().map(InvoiceController::upload).toList());
@@ -38,7 +38,7 @@ public class InvoiceController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(operationId = "createInvoice", summary = "Salva uma nota a partir do XML, com os valores do arquivo")
+    @Operation(operationId = "createInvoice", summary = "Salva uma nota a partir do XML ou do PDF, com os valores do arquivo")
     public InvoiceResponse create(@AuthenticationPrincipal Jwt jwt, @PathVariable Long companyId,
                                   @RequestPart("file") MultipartFile file) {
         return InvoiceResponse.from(invoiceService.save(CurrentUser.id(jwt), companyId, upload(file)));
@@ -87,7 +87,7 @@ public class InvoiceController {
      * navegador nunca interpreta dentro do nosso domínio um arquivo que veio do usuário.
      */
     @GetMapping("/{invoiceId}/file")
-    @Operation(operationId = "downloadInvoiceFile", summary = "Baixa o XML original da nota")
+    @Operation(operationId = "downloadInvoiceFile", summary = "Baixa o XML ou PDF original da nota")
     public ResponseEntity<byte[]> file(@AuthenticationPrincipal Jwt jwt, @PathVariable Long companyId,
                                        @PathVariable Long invoiceId) {
         Attachment attachment = invoiceService.file(CurrentUser.id(jwt), companyId, invoiceId);

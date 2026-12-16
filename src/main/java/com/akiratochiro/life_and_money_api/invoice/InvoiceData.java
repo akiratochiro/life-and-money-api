@@ -7,7 +7,7 @@ import java.time.LocalDate;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-/** Os campos lidos do XML de uma nota, como a pré-visualização os mostra. */
+/** Os campos lidos do arquivo (XML ou PDF) de uma nota, como a pré-visualização os mostra. */
 public record InvoiceData(
         @Schema(requiredMode = REQUIRED) String number,
         @Schema(requiredMode = REQUIRED, description = "Os 50 dígitos da chave de acesso") String accessKey,
